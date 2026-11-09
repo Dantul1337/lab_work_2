@@ -363,6 +363,97 @@ void printStationsByIds(const std::vector<CompressorStation> &stations, const st
     }
 }
 
+std::vector<uint64_t> findPipesForBatch(const std::vector<Pipe> &pipes)
+{
+    std::cout << "\nПо какому фильтру искать трубы?\n"
+              << "1. По названию\n"
+              << "2. По признаку ремонта\n";
+    int choice = readInt("Выберите фильтр: ", 1, 2);
+    if (choice == 1)
+    {
+        std::string name = readNonEmptyString("Введите название трубы: ");
+        return searchPipesByName(pipes, name);
+    }
+    else
+    {
+        bool underRepair = readBool("Искать трубы в ремонте?");
+        return searchPipesByRepair(pipes, underRepair);
+    }
+}
+
+std::vector<uint64_t> choosePipeIds(const std::vector<uint64_t> &found)
+{
+    if (found.empty())
+    {
+        std::cout << "Подходящих труб не найдено.\n";
+        return {};
+    }
+    std::cout << "\nНайденные трубы:\n";
+    std::cout << "1. Выбрать все найденные трубы\n"
+              << "2. Выбрать трубы по ID\n";
+    int choice = readInt("Ваш выбор: ", 1, 2);
+    if (choice == 1)
+    {
+        return found;
+    }
+    int count = readInt("Сколько труб хотите выбрать? ", 1, static_cast<int>(found.size()));
+    std::vector<uint64_t> selected;
+    while (selected.size() < static_cast<size_t>(count))
+    {
+        uint64_t id = readId("Введите ID трубы: ");
+        if (std::find(found.begin(), found.end(), id) == found.end())
+        {
+            std::cout << "Этой трубы нет среди найденных!\n";
+        }
+        else if (std::find(selected.begin(), selected.end(), id) != selected.end())
+        {
+            std::cout << "Эта труба уже выбрана!\n";
+        }
+        else
+        {
+            selected.push_back(id);
+        }
+    }
+    return selected;
+}
+
+void batchEditPipes(std::vector<Pipe> &pipes, const std::vector<uint64_t> &found)
+{
+    std::vector<uint64_t> selected = choosePipeIds(found);
+    if (selected.empty())
+        return;
+    for (Pipe &pipe : pipes)
+    {
+        if (std::find(selected.begin(), selected.end(), pipe.id) != selected.end())
+        {
+            std::cout << "\nРедактирование трубы ID: " << pipe.id << "\n";
+            editPipe(pipe);
+        }
+    }
+    std::cout << "Пакетное редактирование завершено.\n";
+}
+
+void batchDeletePipes(std::vector<Pipe> &pipes, const std::vector<uint64_t> &found)
+{
+    std::vector<uint64_t> selected = choosePipeIds(found);
+    if (selected.empty())
+        return;
+    size_t oldSize = pipes.size();
+    pipes.erase(
+        std::remove_if(
+            pipes.begin(),
+            pipes.end(),
+            [&selected](const Pipe &pipe)
+            {
+                return std::find(
+                           selected.begin(),
+                           selected.end(),
+                           pipe.id) != selected.end();
+            }),
+        pipes.end());
+    std::cout << "Удалено труб: " << oldSize - pipes.size() << "\n";
+}
+
 void printMenu()
 {
     std::cout << "\n===== МЕНЮ =====\n"
@@ -379,6 +470,8 @@ void printMenu()
               << "11. Поиск труб по признаку ремонта\n"
               << "12. Поиск КС по названию\n"
               << "13. Поиск КС по проценту незадействованных цехов\n"
+              << "14. Пакетное редактирование труб\n"
+              << "15. Пакетное удаление труб\n"
               << "0. Выход\n";
 }
 
@@ -572,7 +665,7 @@ int main()
     while (true)
     {
         printMenu();
-        int choice = readInt("Выберите пункт: ", 0, 13);
+        int choice = readInt("Выберите пункт: ", 0, 15);
         switch (choice)
         {
         case 1:
@@ -714,6 +807,18 @@ int main()
             std::vector<uint64_t> found = searchStationsByUnusedPercent(stations, minPercent, maxPercent);
             printStationsByIds(stations, found);
 
+            break;
+        }
+        case 14:
+        {
+            std::vector<uint64_t> found = findPipesForBatch(pipes);
+            batchEditPipes(pipes, found);
+            break;
+        }
+        case 15:
+        {
+            std::vector<uint64_t> found = findPipesForBatch(pipes);
+            batchDeletePipes(pipes, found);
             break;
         }
         case 0:

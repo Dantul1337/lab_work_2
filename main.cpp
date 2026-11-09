@@ -3,9 +3,12 @@
 #include <fstream>
 #include <sstream>
 #include <windows.h>
+#include <cstdint>
+#include <limits>
 
 struct Pipe
 {
+    uint64_t id = 0;
     std::string name;
     double length = 0.0;
     int diameter = 0;
@@ -14,11 +17,18 @@ struct Pipe
 
 struct CompressorStation
 {
+    uint64_t id = 0;
     std::string name;
     int totalShops = 0;
     int activeShops = 0;
     int stationClass = 1;
 };
+
+uint64_t nextObjectId = 1;
+
+uint64_t generateId(){
+    return nextObjectId++;
+}
 
 std::string readLine()
 {
@@ -118,12 +128,14 @@ Pipe readPipe()
     pipe.length = readDouble("Длина (км): ", 0.001, 10000);
     pipe.diameter = readInt("Диаметр (мм): ", 1, 3000);
     pipe.underRepair = readBool("Труба в ремонте?");
+    pipe.id = generateId();
     return pipe;
 }
 
 void printPipe(const Pipe& pipe)
 {
     std::cout << "--- Труба ---\n"
+        << "ID: " << pipe.id << "\n"
         << "Название: " << pipe.name << "\n"
         << "Длина: " << pipe.length << " км\n"
         << "Диаметр: " << pipe.diameter << " мм\n"
@@ -143,12 +155,14 @@ CompressorStation readStation()
     station.totalShops = readInt("Количество цехов: ", 1, 1000);
     station.activeShops = readInt("Количество цехов в работе: ", 0, station.totalShops);
     station.stationClass = readInt("Класс станции (1-5): ", 1, 5);
+    station.id = generateId();
     return station;
 }
 
 void printStation(const CompressorStation& station)
 {
     std::cout << "--- КС ---\n"
+        << "ID: " << station.id << "\n"
         << "Название: " << station.name << "\n"
         << "Цехов всего: " << station.totalShops << "\n"
         << "Цехов в работе: " << station.activeShops << "\n"
@@ -210,13 +224,13 @@ void printMenu()
 void savePipe(std::ofstream& file, const Pipe& pipe)
 {
     file << pipe.name << "\n"
-        << pipe.length << " " << pipe.diameter << " " << pipe.underRepair << "\n";
+        << pipe.id << " " << pipe.length << " " << pipe.diameter << " " << pipe.underRepair << "\n";
 }
 
 void saveStation(std::ofstream& file, const CompressorStation& station)
 {
     file << station.name << "\n"
-        << station.totalShops << " " << station.activeShops << " "
+        << station.id << " " << station.totalShops << " " << station.activeShops << " "
         << station.stationClass << "\n";
 }
 
@@ -249,27 +263,27 @@ bool loadPipe(std::ifstream& file, Pipe& pipe)
     }
     std::istringstream stream(numbers);
     int repair;
-    if (!(stream >> pipe.length >> pipe.diameter >> repair))
+    if (!(stream >> pipe.id >> pipe.length >> pipe.diameter >> repair))
     {
         return false;
     }
     pipe.underRepair = (repair == 1);
-    return pipe.length > 0 && pipe.diameter > 0 && (repair == 0 || repair == 1);
+    return pipe.id > 0 && pipe.length > 0 && pipe.diameter > 0 && (repair == 0 || repair == 1);
 }
 
 bool loadStation(std::ifstream& file, CompressorStation& station)
 {
     std::string numbers;
-    if (!std::getline(file, station.name) || station.name.empty())
+    if (!std::getline(file, station.name) || station.name.empty() || !std::getline(file, numbers))
     {
         return false;
     }
-    //std::istringstream stream(numbers);
-    if (!(file >> station.totalShops >> station.activeShops >> station.stationClass))
+    std::istringstream stream(numbers);
+    if (!(stream >> station.id >> station.totalShops >> station.activeShops >> station.stationClass))
     {
         return false;
     }
-    return station.totalShops >= 1 && station.activeShops >= 0 && station.activeShops <= station.totalShops && station.stationClass >= 1 && station.stationClass <= 5;
+    return station.id > 0 && station.totalShops >= 1 && station.activeShops >= 0 && station.activeShops <= station.totalShops && station.stationClass >= 1 && station.stationClass <= 5;
 }
 
 bool loadFromFile(const std::string& fileName, Pipe& pipe, bool& hasPipe, CompressorStation& station, bool& hasStation)
@@ -311,10 +325,24 @@ bool loadFromFile(const std::string& fileName, Pipe& pipe, bool& hasPipe, Compre
     {
         return false;
     }
+    if (newHasPipe && newHasStation && newPipe.id == newStation.id){
+        return false;
+    }
+    uint64_t maxId = 0;
+    if (newHasPipe){
+        maxId = newPipe.id;
+    }
+    if (newHasStation && newStation.id > maxId){
+        maxId = newStation.id;
+    }
+    if (maxId == std::numeric_limits<uint64_t>::max()){
+        return false;
+    }
     pipe = newPipe;
     hasPipe = newHasPipe;
     station = newStation;
     hasStation = newHasStation;
+    nextObjectId = maxId + 1;
     return true;
 }
 

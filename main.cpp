@@ -5,6 +5,9 @@
 #include <windows.h>
 #include <cstdint>
 #include <limits>
+#include <vector>
+#include <algorithm>
+#include <cctype>
 
 struct Pipe
 {
@@ -26,7 +29,8 @@ struct CompressorStation
 
 uint64_t nextObjectId = 1;
 
-uint64_t generateId(){
+uint64_t generateId()
+{
     return nextObjectId++;
 }
 
@@ -41,11 +45,11 @@ std::string readLine()
         }
         std::cout << "\nОшибка ввода! Пожалуйста, повторите попытку: ";
         std::cin.clear();
-        // std::cin.ignore(10000, '\n'); 
+        // std::cin.ignore(10000, '\n');
     }
 }
 
-std::string readNonEmptyString(const std::string& prompt)
+std::string readNonEmptyString(const std::string &prompt)
 {
     while (true)
     {
@@ -59,7 +63,7 @@ std::string readNonEmptyString(const std::string& prompt)
     }
 }
 
-int readInt(const std::string& prompt, int min, int max)
+int readInt(const std::string &prompt, int min, int max)
 {
     while (true)
     {
@@ -81,7 +85,34 @@ int readInt(const std::string& prompt, int min, int max)
     }
 }
 
-double readDouble(const std::string& prompt, double min, double max)
+uint64_t readId(const std::string &prompt)
+{
+    while (true)
+    {
+        std::cout << prompt;
+        std::string line = readLine();
+        bool isNumber = !line.empty() && std::all_of(line.begin(), line.end(), [](unsigned char c)
+                                                     { return std::isdigit(c); });
+        if (isNumber)
+        {
+            try
+            {
+                size_t pos = 0;
+                uint64_t id = std::stoull(line, &pos);
+                if (pos == line.size() && id > 0)
+                {
+                    return id;
+                }
+            }
+            catch (...)
+            {
+            }
+        }
+        std::cout << "Некорректный ID!\n";
+    }
+}
+
+double readDouble(const std::string &prompt, double min, double max)
 {
     while (true)
     {
@@ -103,7 +134,7 @@ double readDouble(const std::string& prompt, double min, double max)
     }
 }
 
-bool readBool(const std::string& prompt)
+bool readBool(const std::string &prompt)
 {
     while (true)
     {
@@ -132,17 +163,17 @@ Pipe readPipe()
     return pipe;
 }
 
-void printPipe(const Pipe& pipe)
+void printPipe(const Pipe &pipe)
 {
     std::cout << "--- Труба ---\n"
-        << "ID: " << pipe.id << "\n"
-        << "Название: " << pipe.name << "\n"
-        << "Длина: " << pipe.length << " км\n"
-        << "Диаметр: " << pipe.diameter << " мм\n"
-        << "В ремонте: " << (pipe.underRepair ? "да" : "нет") << "\n";
+              << "ID: " << pipe.id << "\n"
+              << "Название: " << pipe.name << "\n"
+              << "Длина: " << pipe.length << " км\n"
+              << "Диаметр: " << pipe.diameter << " мм\n"
+              << "В ремонте: " << (pipe.underRepair ? "да" : "нет") << "\n";
 }
 
-void editPipe(Pipe& pipe)
+void editPipe(Pipe &pipe)
 {
     pipe.underRepair = readBool("Труба в ремонте?");
     std::cout << "Признак изменён.\n";
@@ -159,17 +190,17 @@ CompressorStation readStation()
     return station;
 }
 
-void printStation(const CompressorStation& station)
+void printStation(const CompressorStation &station)
 {
     std::cout << "--- КС ---\n"
-        << "ID: " << station.id << "\n"
-        << "Название: " << station.name << "\n"
-        << "Цехов всего: " << station.totalShops << "\n"
-        << "Цехов в работе: " << station.activeShops << "\n"
-        << "Класс станции: " << station.stationClass << "\n";
+              << "ID: " << station.id << "\n"
+              << "Название: " << station.name << "\n"
+              << "Цехов всего: " << station.totalShops << "\n"
+              << "Цехов в работе: " << station.activeShops << "\n"
+              << "Класс станции: " << station.stationClass << "\n";
 }
 
-void startShop(CompressorStation& station)
+void startShop(CompressorStation &station)
 {
     if (station.activeShops >= station.totalShops)
     {
@@ -182,7 +213,7 @@ void startShop(CompressorStation& station)
     }
 }
 
-void stopShop(CompressorStation& station)
+void stopShop(CompressorStation &station)
 {
     if (station.activeShops <= 0)
     {
@@ -195,7 +226,7 @@ void stopShop(CompressorStation& station)
     }
 }
 
-void editStation(CompressorStation& station)
+void editStation(CompressorStation &station)
 {
     int choice = readInt("1 - запустить цех, 2 - остановить цех: ", 1, 2);
     if (choice == 1)
@@ -208,45 +239,75 @@ void editStation(CompressorStation& station)
     }
 }
 
+bool editPipeById(std::vector<Pipe> &pipes, uint64_t id)
+{
+    for (Pipe &pipe : pipes)
+    {
+        if (pipe.id == id)
+        {
+            editPipe(pipe);
+            return true;
+        }
+    }
+    return false;
+}
+
+bool editStationById(std::vector<CompressorStation> &stations, uint64_t id)
+{
+    for (CompressorStation &station : stations)
+    {
+        if (station.id == id)
+        {
+            editStation(station);
+            return true;
+        }
+    }
+    return false;
+}
+
 void printMenu()
 {
     std::cout << "\n===== МЕНЮ =====\n"
-        << "1. Добавить трубу\n"
-        << "2. Добавить КС\n"
-        << "3. Просмотр всех объектов\n"
-        << "4. Редактировать трубу\n"
-        << "5. Редактировать КС\n"
-        << "6. Сохранить\n"
-        << "7. Загрузить\n"
-        << "0. Выход\n";
+              << "1. Добавить трубу\n"
+              << "2. Добавить КС\n"
+              << "3. Просмотр всех объектов\n"
+              << "4. Редактировать трубу\n"
+              << "5. Редактировать КС\n"
+              << "6. Удалить трубу\n"
+              << "7. Удалить КС\n"
+              << "8. Сохранить\n"
+              << "9. Загрузить\n"
+              << "0. Выход\n";
 }
 
-void savePipe(std::ofstream& file, const Pipe& pipe)
+void savePipe(std::ofstream &file, const Pipe &pipe)
 {
     file << pipe.name << "\n"
-        << pipe.id << " " << pipe.length << " " << pipe.diameter << " " << pipe.underRepair << "\n";
+         << pipe.id << " " << pipe.length << " " << pipe.diameter << " " << pipe.underRepair << "\n";
 }
 
-void saveStation(std::ofstream& file, const CompressorStation& station)
+void saveStation(std::ofstream &file, const CompressorStation &station)
 {
     file << station.name << "\n"
-        << station.id << " " << station.totalShops << " " << station.activeShops << " "
-        << station.stationClass << "\n";
+         << station.id << " " << station.totalShops << " " << station.activeShops << " "
+         << station.stationClass << "\n";
 }
 
-bool saveToFile(const std::string& fileName, const Pipe& pipe, bool hasPipe, const CompressorStation& station, bool hasStation)
+bool saveToFile(const std::string &fileName, const std::vector<Pipe> &pipes, const std::vector<CompressorStation> &stations)
 {
     std::ofstream file(fileName);
     if (!file)
     {
         return false;
     }
-    if (hasPipe)
+    file << "NEXT_ID\n"
+         << nextObjectId << "\n";
+    for (const Pipe &pipe : pipes)
     {
         file << "PIPE\n";
         savePipe(file, pipe);
     }
-    if (hasStation)
+    for (const CompressorStation &station : stations)
     {
         file << "STATION\n";
         saveStation(file, station);
@@ -254,7 +315,7 @@ bool saveToFile(const std::string& fileName, const Pipe& pipe, bool hasPipe, con
     return file.good();
 }
 
-bool loadPipe(std::ifstream& file, Pipe& pipe)
+bool loadPipe(std::ifstream &file, Pipe &pipe)
 {
     std::string numbers;
     if (!std::getline(file, pipe.name) || pipe.name.empty() || !std::getline(file, numbers))
@@ -271,7 +332,7 @@ bool loadPipe(std::ifstream& file, Pipe& pipe)
     return pipe.id > 0 && pipe.length > 0 && pipe.diameter > 0 && (repair == 0 || repair == 1);
 }
 
-bool loadStation(std::ifstream& file, CompressorStation& station)
+bool loadStation(std::ifstream &file, CompressorStation &station)
 {
     std::string numbers;
     if (!std::getline(file, station.name) || station.name.empty() || !std::getline(file, numbers))
@@ -286,63 +347,117 @@ bool loadStation(std::ifstream& file, CompressorStation& station)
     return station.id > 0 && station.totalShops >= 1 && station.activeShops >= 0 && station.activeShops <= station.totalShops && station.stationClass >= 1 && station.stationClass <= 5;
 }
 
-bool loadFromFile(const std::string& fileName, Pipe& pipe, bool& hasPipe, CompressorStation& station, bool& hasStation)
+bool loadFromFile(
+    const std::string &fileName,
+    std::vector<Pipe> &pipes,
+    std::vector<CompressorStation> &stations)
 {
     std::ifstream file(fileName);
+
     if (!file)
-    {
         return false;
-    }
-    Pipe newPipe;
-    CompressorStation newStation;
-    bool newHasPipe = false;
-    bool newHasStation = false;
+
+    std::vector<Pipe> newPipes;
+    std::vector<CompressorStation> newStations;
+
     std::string header;
+
+    uint64_t maxId = 0;
+    uint64_t savedNextId = 1;
+    bool hasNextId = false;
+
     while (std::getline(file, header))
     {
-        if (header == "PIPE" && !newHasPipe)
+        if (header == "NEXT_ID" && !hasNextId)
         {
-            if (!loadPipe(file, newPipe))
+            std::string line;
+
+            if (!std::getline(file, line))
+                return false;
+
+            std::istringstream stream(line);
+            std::string extra;
+
+            if (!(stream >> savedNextId) ||
+                (stream >> extra) ||
+                savedNextId == 0 ||
+                savedNextId == std::numeric_limits<uint64_t>::max())
             {
                 return false;
             }
-            newHasPipe = true;
+
+            hasNextId = true;
         }
-        else if (header == "STATION" && !newHasStation)
+        else if (header == "PIPE")
         {
-            if (!loadStation(file, newStation))
-            {
+            Pipe pipe;
+
+            if (!loadPipe(file, pipe))
                 return false;
+
+            for (const Pipe &existing : newPipes)
+            {
+                if (existing.id == pipe.id)
+                    return false;
             }
-            newHasStation = true;
+
+            for (const CompressorStation &existing : newStations)
+            {
+                if (existing.id == pipe.id)
+                    return false;
+            }
+
+            if (pipe.id > maxId)
+                maxId = pipe.id;
+
+            newPipes.push_back(pipe);
+        }
+        else if (header == "STATION")
+        {
+            CompressorStation station;
+
+            if (!loadStation(file, station))
+                return false;
+
+            for (const Pipe &existing : newPipes)
+            {
+                if (existing.id == station.id)
+                    return false;
+            }
+
+            for (const CompressorStation &existing : newStations)
+            {
+                if (existing.id == station.id)
+                    return false;
+            }
+
+            if (station.id > maxId)
+                maxId = station.id;
+
+            newStations.push_back(station);
         }
         else
         {
             return false;
         }
     }
-    if (!newHasPipe && !newHasStation)
+
+    if (file.bad() ||
+        maxId == std::numeric_limits<uint64_t>::max())
     {
         return false;
     }
-    if (newHasPipe && newHasStation && newPipe.id == newStation.id){
+
+    if (hasNextId && savedNextId <= maxId)
         return false;
-    }
-    uint64_t maxId = 0;
-    if (newHasPipe){
-        maxId = newPipe.id;
-    }
-    if (newHasStation && newStation.id > maxId){
-        maxId = newStation.id;
-    }
-    if (maxId == std::numeric_limits<uint64_t>::max()){
-        return false;
-    }
-    pipe = newPipe;
-    hasPipe = newHasPipe;
-    station = newStation;
-    hasStation = newHasStation;
-    nextObjectId = maxId + 1;
+
+    pipes = newPipes;
+    stations = newStations;
+
+    nextObjectId = hasNextId
+                       ? savedNextId
+                       : maxId + 1;
+
     return true;
 }
 
@@ -350,74 +465,119 @@ int main()
 {
     SetConsoleCP(65001);
     SetConsoleOutputCP(65001);
-
-    Pipe pipe;
-    CompressorStation station;
-    bool hasPipe = false;
-    bool hasStation = false;
-    const std::string fileName = "data.txt";
-
+    std::vector<Pipe> pipes;
+    std::vector<CompressorStation> stations;
     while (true)
     {
         printMenu();
-        int choice = readInt("Выберите пункт: ", 0, 7);
+        int choice = readInt("Выберите пункт: ", 0, 9);
         switch (choice)
         {
         case 1:
-            pipe = readPipe();
-            hasPipe = true;
+        {
+            Pipe pipe = readPipe();
+            pipes.push_back(pipe);
+            std::cout << "Труба добавлена. ID: "
+                      << pipe.id << "\n";
             break;
+        }
         case 2:
-            station = readStation();
-            hasStation = true;
+        {
+            CompressorStation station = readStation();
+            stations.push_back(station);
+            std::cout << "КС добавлена. ID: "
+                      << station.id << "\n";
             break;
+        }
         case 3:
-            if (!hasPipe && !hasStation)
+        {
+            if (pipes.empty() && stations.empty())
             {
-                std::cout << "Объектов нет\n";
+                std::cout << "Объектов нет.\n";
+                break;
             }
-            if (hasPipe)
-            {
+            for (const Pipe &pipe : pipes)
                 printPipe(pipe);
-            }
-            if (hasStation)
-            {
+            for (const CompressorStation &station : stations)
                 printStation(station);
-            }
             break;
+        }
         case 4:
-            if (hasPipe)
-            {
-                editPipe(pipe);
-            }
-            else
-            {
-                std::cout << "Труба не создана!\n";
-            }
+        {
+            uint64_t id = readId("Введите ID трубы: ");
+            if (!editPipeById(pipes, id))
+                std::cout << "Труба не найдена.\n";
             break;
+        }
         case 5:
-            if (hasStation)
-                editStation(station);
-            else
-                std::cout << "КС не создана!\n";
+        {
+            uint64_t id = readId("Введите ID КС: ");
+            if (!editStationById(stations, id))
+                std::cout << "КС не найдена.\n";
             break;
+        }
         case 6:
-            if (!hasPipe && !hasStation)
-                std::cout << "Нечего сохранять.\n";
-            else if (saveToFile(fileName, pipe, hasPipe, station, hasStation))
-                std::cout << "Сохранено в " << fileName << "\n";
+        {
+            uint64_t id = readId("Введите ID трубы: ");
+            auto it = std::find_if(
+                pipes.begin(), pipes.end(),
+                [id](const Pipe &pipe)
+                {
+                    return pipe.id == id;
+                });
+            if (it != pipes.end())
+            {
+                pipes.erase(it);
+                std::cout << "Труба удалена.\n";
+            }
             else
-                std::cout << "Ошибка записи в файл!\n";
+            {
+                std::cout << "Труба не найдена.\n";
+            }
             break;
+        }
         case 7:
-            if (loadFromFile(fileName, pipe, hasPipe, station, hasStation))
-                std::cout << "Загружено из " << fileName << "\n";
+        {
+            uint64_t id = readId("Введите ID КС: ");
+            auto it = std::find_if(
+                stations.begin(), stations.end(),
+                [id](const CompressorStation &station)
+                {
+                    return station.id == id;
+                });
+            if (it != stations.end())
+            {
+                stations.erase(it);
+                std::cout << "КС удалена.\n";
+            }
             else
-                std::cout << "Не удалось загрузить: файл отсутствует или повреждён.\n";
+            {
+                std::cout << "КС не найдена.\n";
+            }
             break;
+        }
+        case 8:
+        {
+            std::string fileName =
+                readNonEmptyString("Имя файла для сохранения: ");
+            if (saveToFile(fileName, pipes, stations))
+                std::cout << "Данные сохранены.\n";
+            else
+                std::cout << "Ошибка сохранения.\n";
+            break;
+        }
+        case 9:
+        {
+            std::string fileName =
+                readNonEmptyString("Имя файла для загрузки: ");
+            if (loadFromFile(fileName, pipes, stations))
+                std::cout << "Данные загружены.\n";
+            else
+                std::cout << "Ошибка загрузки файла.\n";
+            break;
+        }
         case 0:
             return 0;
         }
     }
-    return 0;
 }

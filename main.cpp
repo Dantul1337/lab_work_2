@@ -265,6 +265,104 @@ bool editStationById(std::vector<CompressorStation> &stations, uint64_t id)
     return false;
 }
 
+// Поиск трубы по названию
+std::vector<uint64_t> searchPipesByName(const std::vector<Pipe> &pipes, const std::string &name)
+{
+    std::vector<uint64_t> result;
+    for (const Pipe &pipe : pipes)
+    {
+        if (pipe.name.find(name) != std::string::npos)
+        {
+            result.push_back(pipe.id);
+        }
+    }
+    return result;
+}
+
+// Поиск трубы по признаку ремонта
+std::vector<uint64_t> searchPipesByRepair(const std::vector<Pipe> &pipes, bool underRepair)
+{
+    std::vector<uint64_t> result;
+    for (const Pipe &pipe : pipes)
+    {
+        if (pipe.underRepair == underRepair)
+        {
+            result.push_back(pipe.id);
+        }
+    }
+    return result;
+}
+
+// Поиск КС по названию
+std::vector<uint64_t> searchStationsByName(const std::vector<CompressorStation> &stations, const std::string &name)
+{
+    std::vector<uint64_t> result;
+    for (const CompressorStation &station : stations)
+    {
+        if (station.name.find(name) != std::string::npos)
+        {
+            result.push_back(station.id);
+        }
+    }
+    return result;
+}
+
+// Поиск КС по проценту незадействованных цехов
+std::vector<uint64_t> searchStationsByUnusedPercent(
+    const std::vector<CompressorStation> &stations, double minPercent, double maxPercent)
+{
+    std::vector<uint64_t> result;
+    for (const CompressorStation &station : stations)
+    {
+        double unusedPercent = (station.totalShops - station.activeShops) * 100.0 / station.totalShops;
+        if (unusedPercent >= minPercent && unusedPercent <= maxPercent)
+        {
+            result.push_back(station.id);
+        }
+    }
+    return result;
+}
+
+void printPipesByIds(const std::vector<Pipe> &pipes, const std::vector<uint64_t> &ids)
+{
+    if (ids.empty())
+    {
+        std::cout << "Трубы не найдены.\n";
+        return;
+    }
+    for (const Pipe &pipe : pipes)
+    {
+        for (uint64_t id : ids)
+        {
+            if (pipe.id == id)
+            {
+                printPipe(pipe);
+                break;
+            }
+        }
+    }
+}
+
+void printStationsByIds(const std::vector<CompressorStation> &stations, const std::vector<uint64_t> &ids)
+{
+    if (ids.empty())
+    {
+        std::cout << "КС не найдены.\n";
+        return;
+    }
+    for (const CompressorStation &station : stations)
+    {
+        for (uint64_t id : ids)
+        {
+            if (station.id == id)
+            {
+                printStation(station);
+                break;
+            }
+        }
+    }
+}
+
 void printMenu()
 {
     std::cout << "\n===== МЕНЮ =====\n"
@@ -277,6 +375,10 @@ void printMenu()
               << "7. Удалить КС\n"
               << "8. Сохранить\n"
               << "9. Загрузить\n"
+              << "10. Поиск труб по названию\n"
+              << "11. Поиск труб по признаку ремонта\n"
+              << "12. Поиск КС по названию\n"
+              << "13. Поиск КС по проценту незадействованных цехов\n"
               << "0. Выход\n";
 }
 
@@ -470,7 +572,7 @@ int main()
     while (true)
     {
         printMenu();
-        int choice = readInt("Выберите пункт: ", 0, 9);
+        int choice = readInt("Выберите пункт: ", 0, 13);
         switch (choice)
         {
         case 1:
@@ -568,12 +670,50 @@ int main()
         }
         case 9:
         {
-            std::string fileName =
-                readNonEmptyString("Имя файла для загрузки: ");
+            std::string fileName = readNonEmptyString("Имя файла для загрузки: ");
             if (loadFromFile(fileName, pipes, stations))
                 std::cout << "Данные загружены.\n";
             else
                 std::cout << "Ошибка загрузки файла.\n";
+            break;
+        }
+        case 10:
+        {
+            std::string name = readNonEmptyString("Введите название или его часть: ");
+            std::vector<uint64_t> found = searchPipesByName(pipes, name);
+            printPipesByIds(pipes, found);
+            break;
+        }
+        case 11:
+        {
+            bool underRepair = readBool("Искать трубы в ремонте?");
+            std::vector<uint64_t> found = searchPipesByRepair(pipes, underRepair);
+            printPipesByIds(pipes, found);
+            break;
+        }
+        case 12:
+        {
+            std::string name = readNonEmptyString("Введите название или его часть: ");
+            std::vector<uint64_t> found = searchStationsByName(stations, name);
+            printStationsByIds(stations, found);
+            break;
+        }
+        case 13:
+        {
+            double minPercent;
+            double maxPercent;
+            while (true)
+            {
+                minPercent = readDouble("Минимальный процент (0-100): ", 0, 100);
+                maxPercent = readDouble("Максимальный процент (0-100): ", 0, 100);
+                if (minPercent <= maxPercent)
+                    break;
+                std::cout << "Минимальный процент не может "
+                             "быть больше максимального!\n";
+            }
+            std::vector<uint64_t> found = searchStationsByUnusedPercent(stations, minPercent, maxPercent);
+            printStationsByIds(stations, found);
+
             break;
         }
         case 0:

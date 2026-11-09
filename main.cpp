@@ -34,6 +34,17 @@ uint64_t generateId()
     return nextObjectId++;
 }
 
+void logAction(const std::string &action)
+{
+    std::ofstream logFile("action.log", std::ios::app);
+    if (!logFile)
+    {
+        std::cout << "Не удалось открыть файл журнала!\n";
+        return;
+    }
+    logFile << action << "\n";
+}
+
 std::string readLine()
 {
     std::string line;
@@ -226,16 +237,18 @@ void stopShop(CompressorStation &station)
     }
 }
 
-void editStation(CompressorStation &station)
+void editStation(CompressorStation& station)
 {
     int choice = readInt("1 - запустить цех, 2 - остановить цех: ", 1, 2);
     if (choice == 1)
     {
         startShop(station);
+        logAction("Выбрана команда запуска цеха КС ID: " + std::to_string(station.id));
     }
     else
     {
         stopShop(station);
+        logAction("Выбрана команда остановки цеха КС ID: " + std::to_string(station.id));
     }
 }
 
@@ -431,6 +444,7 @@ void batchEditPipes(std::vector<Pipe> &pipes, const std::vector<uint64_t> &found
         }
     }
     std::cout << "Пакетное редактирование завершено.\n";
+    logAction("Пакетное редактирование труб. Количество: " + std::to_string(selected.size()));
 }
 
 void batchDeletePipes(std::vector<Pipe> &pipes, const std::vector<uint64_t> &found)
@@ -451,6 +465,7 @@ void batchDeletePipes(std::vector<Pipe> &pipes, const std::vector<uint64_t> &fou
                            pipe.id) != selected.end();
             }),
         pipes.end());
+    logAction("Пакетное удаление труб. Удалено: " + std::to_string(oldSize - pipes.size()));
     std::cout << "Удалено труб: " << oldSize - pipes.size() << "\n";
 }
 
@@ -666,12 +681,14 @@ int main()
     {
         printMenu();
         int choice = readInt("Выберите пункт: ", 0, 15);
+        logAction("Выбран пункт главного меню: " + std::to_string(choice));
         switch (choice)
         {
         case 1:
         {
             Pipe pipe = readPipe();
             pipes.push_back(pipe);
+            logAction("Добавлена труба ID: " + std::to_string(pipe.id));
             std::cout << "Труба добавлена. ID: "
                       << pipe.id << "\n";
             break;
@@ -680,6 +697,7 @@ int main()
         {
             CompressorStation station = readStation();
             stations.push_back(station);
+            logAction("Добавлена КС ID: " + std::to_string(station.id));
             std::cout << "КС добавлена. ID: "
                       << station.id << "\n";
             break;
@@ -700,15 +718,27 @@ int main()
         case 4:
         {
             uint64_t id = readId("Введите ID трубы: ");
-            if (!editPipeById(pipes, id))
+            if (editPipeById(pipes, id))
+            {
+                logAction("Отредактирована труба ID: " + std::to_string(id));
+            }
+            else
+            {
                 std::cout << "Труба не найдена.\n";
+            }
             break;
         }
         case 5:
         {
             uint64_t id = readId("Введите ID КС: ");
-            if (!editStationById(stations, id))
+            if (editStationById(stations, id))
+            {
+                logAction("Отредактирована КС ID: " + std::to_string(id));
+            }
+            else
+            {
                 std::cout << "КС не найдена.\n";
+            }
             break;
         }
         case 6:
@@ -723,6 +753,7 @@ int main()
             if (it != pipes.end())
             {
                 pipes.erase(it);
+                logAction("Удалена труба ID: " + std::to_string(id));
                 std::cout << "Труба удалена.\n";
             }
             else
@@ -743,6 +774,7 @@ int main()
             if (it != stations.end())
             {
                 stations.erase(it);
+                logAction("Удалена КС ID: " + std::to_string(id));
                 std::cout << "КС удалена.\n";
             }
             else
@@ -753,8 +785,8 @@ int main()
         }
         case 8:
         {
-            std::string fileName =
-                readNonEmptyString("Имя файла для сохранения: ");
+            std::string fileName = readNonEmptyString("Имя файла для сохранения: ");
+            logAction("Сохранение в файл: " + fileName);
             if (saveToFile(fileName, pipes, stations))
                 std::cout << "Данные сохранены.\n";
             else
@@ -764,6 +796,7 @@ int main()
         case 9:
         {
             std::string fileName = readNonEmptyString("Имя файла для загрузки: ");
+            logAction("Загрузка из файла: " + fileName);
             if (loadFromFile(fileName, pipes, stations))
                 std::cout << "Данные загружены.\n";
             else
@@ -774,6 +807,7 @@ int main()
         {
             std::string name = readNonEmptyString("Введите название или его часть: ");
             std::vector<uint64_t> found = searchPipesByName(pipes, name);
+            logAction("Поиск труб по названию: " + name);
             printPipesByIds(pipes, found);
             break;
         }
@@ -781,6 +815,7 @@ int main()
         {
             bool underRepair = readBool("Искать трубы в ремонте?");
             std::vector<uint64_t> found = searchPipesByRepair(pipes, underRepair);
+            logAction(std::string("Поиск труб по ремонту: ") + (underRepair ? "да" : "нет"));
             printPipesByIds(pipes, found);
             break;
         }
@@ -788,6 +823,7 @@ int main()
         {
             std::string name = readNonEmptyString("Введите название или его часть: ");
             std::vector<uint64_t> found = searchStationsByName(stations, name);
+            logAction("Поиск КС по названию: " + name);
             printStationsByIds(stations, found);
             break;
         }
@@ -806,7 +842,7 @@ int main()
             }
             std::vector<uint64_t> found = searchStationsByUnusedPercent(stations, minPercent, maxPercent);
             printStationsByIds(stations, found);
-
+            logAction("Поиск КС по проценту незадействованных цехов");
             break;
         }
         case 14:

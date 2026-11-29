@@ -8,24 +8,9 @@
 #include <vector>
 #include <algorithm>
 #include <cctype>
-
-struct Pipe
-{
-    uint64_t id = 0;
-    std::string name;
-    double length = 0.0;
-    int diameter = 0;
-    bool underRepair = false;
-};
-
-struct CompressorStation
-{
-    uint64_t id = 0;
-    std::string name;
-    int totalShops = 0;
-    int activeShops = 0;
-    int stationClass = 1;
-};
+#include <unordered_map>
+#include "Pipe.h"
+#include "CompressorStation.h"
 
 uint64_t nextObjectId = 1;
 
@@ -174,16 +159,6 @@ Pipe readPipe()
     return pipe;
 }
 
-void printPipe(const Pipe &pipe)
-{
-    std::cout << "--- Труба ---\n"
-              << "ID: " << pipe.id << "\n"
-              << "Название: " << pipe.name << "\n"
-              << "Длина: " << pipe.length << " км\n"
-              << "Диаметр: " << pipe.diameter << " мм\n"
-              << "В ремонте: " << (pipe.underRepair ? "да" : "нет") << "\n";
-}
-
 void editPipe(Pipe &pipe)
 {
     pipe.underRepair = readBool("Труба в ремонте?");
@@ -199,16 +174,6 @@ CompressorStation readStation()
     station.stationClass = readInt("Класс станции (1-5): ", 1, 5);
     station.id = generateId();
     return station;
-}
-
-void printStation(const CompressorStation &station)
-{
-    std::cout << "--- КС ---\n"
-              << "ID: " << station.id << "\n"
-              << "Название: " << station.name << "\n"
-              << "Цехов всего: " << station.totalShops << "\n"
-              << "Цехов в работе: " << station.activeShops << "\n"
-              << "Класс станции: " << station.stationClass << "\n";
 }
 
 void startShop(CompressorStation &station)
@@ -237,7 +202,7 @@ void stopShop(CompressorStation &station)
     }
 }
 
-void editStation(CompressorStation& station)
+void editStation(CompressorStation &station)
 {
     int choice = readInt("1 - запустить цех, 2 - остановить цех: ", 1, 2);
     if (choice == 1)
@@ -252,38 +217,35 @@ void editStation(CompressorStation& station)
     }
 }
 
-bool editPipeById(std::vector<Pipe> &pipes, uint64_t id)
+bool editPipeById(std::unordered_map<uint64_t, Pipe> &pipes, uint64_t id)
 {
-    for (Pipe &pipe : pipes)
+    auto it = pipes.find(id);
+    if (it == pipes.end())
     {
-        if (pipe.id == id)
-        {
-            editPipe(pipe);
-            return true;
-        }
+        return false;
     }
-    return false;
+    editPipe(it->second);
+    return true;
 }
 
-bool editStationById(std::vector<CompressorStation> &stations, uint64_t id)
+bool editStationById(std::unordered_map<uint64_t, CompressorStation> &stations, uint64_t id)
 {
-    for (CompressorStation &station : stations)
+    auto it = stations.find(id);
+    if (it == stations.end())
     {
-        if (station.id == id)
-        {
-            editStation(station);
-            return true;
-        }
+        return false;
     }
-    return false;
+    editStation(it->second);
+    return true;
 }
 
 // Поиск трубы по названию
-std::vector<uint64_t> searchPipesByName(const std::vector<Pipe> &pipes, const std::string &name)
+std::vector<uint64_t> searchPipesByName(const std::unordered_map<uint64_t, Pipe> &pipes, const std::string &name)
 {
     std::vector<uint64_t> result;
-    for (const Pipe &pipe : pipes)
+    for (const auto &item : pipes)
     {
+        const Pipe &pipe = item.second;
         if (pipe.name.find(name) != std::string::npos)
         {
             result.push_back(pipe.id);
@@ -293,11 +255,12 @@ std::vector<uint64_t> searchPipesByName(const std::vector<Pipe> &pipes, const st
 }
 
 // Поиск трубы по признаку ремонта
-std::vector<uint64_t> searchPipesByRepair(const std::vector<Pipe> &pipes, bool underRepair)
+std::vector<uint64_t> searchPipesByRepair(const std::unordered_map<uint64_t, Pipe> &pipes, bool underRepair)
 {
     std::vector<uint64_t> result;
-    for (const Pipe &pipe : pipes)
+    for (const auto &item : pipes)
     {
+        const Pipe &pipe = item.second;
         if (pipe.underRepair == underRepair)
         {
             result.push_back(pipe.id);
@@ -307,11 +270,12 @@ std::vector<uint64_t> searchPipesByRepair(const std::vector<Pipe> &pipes, bool u
 }
 
 // Поиск КС по названию
-std::vector<uint64_t> searchStationsByName(const std::vector<CompressorStation> &stations, const std::string &name)
+std::vector<uint64_t> searchStationsByName(const std::unordered_map<uint64_t, CompressorStation> &stations, const std::string &name)
 {
     std::vector<uint64_t> result;
-    for (const CompressorStation &station : stations)
+    for (const auto &item : stations)
     {
+        const CompressorStation &station = item.second;
         if (station.name.find(name) != std::string::npos)
         {
             result.push_back(station.id);
@@ -322,11 +286,12 @@ std::vector<uint64_t> searchStationsByName(const std::vector<CompressorStation> 
 
 // Поиск КС по проценту незадействованных цехов
 std::vector<uint64_t> searchStationsByUnusedPercent(
-    const std::vector<CompressorStation> &stations, double minPercent, double maxPercent)
+    const std::unordered_map<uint64_t, CompressorStation> &stations, double minPercent, double maxPercent)
 {
     std::vector<uint64_t> result;
-    for (const CompressorStation &station : stations)
+    for (const auto &item : stations)
     {
+        const CompressorStation &station = item.second;
         double unusedPercent = (station.totalShops - station.activeShops) * 100.0 / station.totalShops;
         if (unusedPercent >= minPercent && unusedPercent <= maxPercent)
         {
@@ -336,47 +301,41 @@ std::vector<uint64_t> searchStationsByUnusedPercent(
     return result;
 }
 
-void printPipesByIds(const std::vector<Pipe> &pipes, const std::vector<uint64_t> &ids)
+void printPipesByIds(const std::unordered_map<uint64_t, Pipe> &pipes, const std::vector<uint64_t> &ids)
 {
     if (ids.empty())
     {
         std::cout << "Трубы не найдены.\n";
         return;
     }
-    for (const Pipe &pipe : pipes)
+    for (uint64_t id : ids)
     {
-        for (uint64_t id : ids)
+        auto it = pipes.find(id);
+        if (it != pipes.end())
         {
-            if (pipe.id == id)
-            {
-                printPipe(pipe);
-                break;
-            }
+            it->second.print();
         }
     }
 }
 
-void printStationsByIds(const std::vector<CompressorStation> &stations, const std::vector<uint64_t> &ids)
+void printStationsByIds(const std::unordered_map<uint64_t, CompressorStation> &stations, const std::vector<uint64_t> &ids)
 {
     if (ids.empty())
     {
         std::cout << "КС не найдены.\n";
         return;
     }
-    for (const CompressorStation &station : stations)
+    for (uint64_t id : ids)
     {
-        for (uint64_t id : ids)
+        auto it = stations.find(id);
+        if (it != stations.end())
         {
-            if (station.id == id)
-            {
-                printStation(station);
-                break;
-            }
+            it->second.print();
         }
     }
 }
 
-std::vector<uint64_t> findPipesForBatch(const std::vector<Pipe> &pipes)
+std::vector<uint64_t> findPipesForBatch(const std::unordered_map<uint64_t, Pipe> &pipes)
 {
     std::cout << "\nПо какому фильтру искать трубы?\n"
               << "1. По названию\n"
@@ -430,43 +389,36 @@ std::vector<uint64_t> choosePipeIds(const std::vector<uint64_t> &found)
     return selected;
 }
 
-void batchEditPipes(std::vector<Pipe> &pipes, const std::vector<uint64_t> &found)
+void batchEditPipes(std::unordered_map<uint64_t, Pipe> &pipes, const std::vector<uint64_t> &found)
 {
     std::vector<uint64_t> selected = choosePipeIds(found);
     if (selected.empty())
         return;
-    for (Pipe &pipe : pipes)
+    for (uint64_t id : selected)
     {
-        if (std::find(selected.begin(), selected.end(), pipe.id) != selected.end())
+        auto it = pipes.find(id);
+        if (it != pipes.end())
         {
-            std::cout << "\nРедактирование трубы ID: " << pipe.id << "\n";
-            editPipe(pipe);
+            std::cout << "\nРедактирование трубы ID: " << id << "\n";
+            editPipe(it->second);
         }
     }
     std::cout << "Пакетное редактирование завершено.\n";
     logAction("Пакетное редактирование труб. Количество: " + std::to_string(selected.size()));
 }
 
-void batchDeletePipes(std::vector<Pipe> &pipes, const std::vector<uint64_t> &found)
+void batchDeletePipes(std::unordered_map<uint64_t, Pipe> &pipes, const std::vector<uint64_t> &found)
 {
     std::vector<uint64_t> selected = choosePipeIds(found);
     if (selected.empty())
         return;
-    size_t oldSize = pipes.size();
-    pipes.erase(
-        std::remove_if(
-            pipes.begin(),
-            pipes.end(),
-            [&selected](const Pipe &pipe)
-            {
-                return std::find(
-                           selected.begin(),
-                           selected.end(),
-                           pipe.id) != selected.end();
-            }),
-        pipes.end());
-    logAction("Пакетное удаление труб. Удалено: " + std::to_string(oldSize - pipes.size()));
-    std::cout << "Удалено труб: " << oldSize - pipes.size() << "\n";
+    size_t deleted = 0;
+    for (uint64_t id : selected)
+    {
+        deleted += pipes.erase(id);
+    }
+    logAction("Пакетное удаление труб. Удалено: " + std::to_string(deleted));
+    std::cout << "Удалено труб: " << deleted << "\n";
 }
 
 void printMenu()
@@ -490,20 +442,7 @@ void printMenu()
               << "0. Выход\n";
 }
 
-void savePipe(std::ofstream &file, const Pipe &pipe)
-{
-    file << pipe.name << "\n"
-         << pipe.id << " " << pipe.length << " " << pipe.diameter << " " << pipe.underRepair << "\n";
-}
-
-void saveStation(std::ofstream &file, const CompressorStation &station)
-{
-    file << station.name << "\n"
-         << station.id << " " << station.totalShops << " " << station.activeShops << " "
-         << station.stationClass << "\n";
-}
-
-bool saveToFile(const std::string &fileName, const std::vector<Pipe> &pipes, const std::vector<CompressorStation> &stations)
+bool saveToFile(const std::string &fileName, const std::unordered_map<uint64_t, Pipe> &pipes, const std::unordered_map<uint64_t, CompressorStation> &stations)
 {
     std::ofstream file(fileName);
     if (!file)
@@ -512,63 +451,31 @@ bool saveToFile(const std::string &fileName, const std::vector<Pipe> &pipes, con
     }
     file << "NEXT_ID\n"
          << nextObjectId << "\n";
-    for (const Pipe &pipe : pipes)
+    for (const auto &item : pipes)
     {
         file << "PIPE\n";
-        savePipe(file, pipe);
+        item.second.save(file);
     }
-    for (const CompressorStation &station : stations)
+    for (const auto &item : stations)
     {
         file << "STATION\n";
-        saveStation(file, station);
+        item.second.save(file);
     }
     return file.good();
 }
 
-bool loadPipe(std::ifstream &file, Pipe &pipe)
-{
-    std::string numbers;
-    if (!std::getline(file, pipe.name) || pipe.name.empty() || !std::getline(file, numbers))
-    {
-        return false;
-    }
-    std::istringstream stream(numbers);
-    int repair;
-    if (!(stream >> pipe.id >> pipe.length >> pipe.diameter >> repair))
-    {
-        return false;
-    }
-    pipe.underRepair = (repair == 1);
-    return pipe.id > 0 && pipe.length > 0 && pipe.diameter > 0 && (repair == 0 || repair == 1);
-}
-
-bool loadStation(std::ifstream &file, CompressorStation &station)
-{
-    std::string numbers;
-    if (!std::getline(file, station.name) || station.name.empty() || !std::getline(file, numbers))
-    {
-        return false;
-    }
-    std::istringstream stream(numbers);
-    if (!(stream >> station.id >> station.totalShops >> station.activeShops >> station.stationClass))
-    {
-        return false;
-    }
-    return station.id > 0 && station.totalShops >= 1 && station.activeShops >= 0 && station.activeShops <= station.totalShops && station.stationClass >= 1 && station.stationClass <= 5;
-}
-
 bool loadFromFile(
     const std::string &fileName,
-    std::vector<Pipe> &pipes,
-    std::vector<CompressorStation> &stations)
+    std::unordered_map<uint64_t, Pipe> &pipes,
+    std::unordered_map<uint64_t, CompressorStation> &stations)
 {
     std::ifstream file(fileName);
 
     if (!file)
         return false;
 
-    std::vector<Pipe> newPipes;
-    std::vector<CompressorStation> newStations;
+    std::unordered_map<uint64_t, Pipe> newPipes;
+    std::unordered_map<uint64_t, CompressorStation> newStations;
 
     std::string header;
 
@@ -602,49 +509,33 @@ bool loadFromFile(
         {
             Pipe pipe;
 
-            if (!loadPipe(file, pipe))
+            if (!pipe.load(file))
                 return false;
 
-            for (const Pipe &existing : newPipes)
-            {
-                if (existing.id == pipe.id)
-                    return false;
-            }
-
-            for (const CompressorStation &existing : newStations)
-            {
-                if (existing.id == pipe.id)
-                    return false;
-            }
+            if (newPipes.find(pipe.id) != newPipes.end() ||
+                newStations.find(pipe.id) != newStations.end())
+                return false;
 
             if (pipe.id > maxId)
                 maxId = pipe.id;
 
-            newPipes.push_back(pipe);
+            newPipes.emplace(pipe.id, pipe);
         }
         else if (header == "STATION")
         {
             CompressorStation station;
 
-            if (!loadStation(file, station))
+            if (!station.load(file))
                 return false;
 
-            for (const Pipe &existing : newPipes)
-            {
-                if (existing.id == station.id)
-                    return false;
-            }
-
-            for (const CompressorStation &existing : newStations)
-            {
-                if (existing.id == station.id)
-                    return false;
-            }
+            if (newPipes.find(station.id) != newPipes.end() ||
+                newStations.find(station.id) != newStations.end())
+                return false;
 
             if (station.id > maxId)
                 maxId = station.id;
 
-            newStations.push_back(station);
+            newStations.emplace(station.id, station);
         }
         else
         {
@@ -675,8 +566,8 @@ int main()
 {
     SetConsoleCP(65001);
     SetConsoleOutputCP(65001);
-    std::vector<Pipe> pipes;
-    std::vector<CompressorStation> stations;
+    std::unordered_map<uint64_t, Pipe> pipes;
+    std::unordered_map<uint64_t, CompressorStation> stations;
     while (true)
     {
         printMenu();
@@ -687,7 +578,7 @@ int main()
         case 1:
         {
             Pipe pipe = readPipe();
-            pipes.push_back(pipe);
+            pipes.emplace(pipe.id, pipe);
             logAction("Добавлена труба ID: " + std::to_string(pipe.id));
             std::cout << "Труба добавлена. ID: "
                       << pipe.id << "\n";
@@ -696,7 +587,7 @@ int main()
         case 2:
         {
             CompressorStation station = readStation();
-            stations.push_back(station);
+            stations.emplace(station.id, station);
             logAction("Добавлена КС ID: " + std::to_string(station.id));
             std::cout << "КС добавлена. ID: "
                       << station.id << "\n";
@@ -709,10 +600,10 @@ int main()
                 std::cout << "Объектов нет.\n";
                 break;
             }
-            for (const Pipe &pipe : pipes)
-                printPipe(pipe);
-            for (const CompressorStation &station : stations)
-                printStation(station);
+            for (const auto &item : pipes)
+                item.second.print();
+            for (const auto &item : stations)
+                item.second.print();
             break;
         }
         case 4:
@@ -744,15 +635,8 @@ int main()
         case 6:
         {
             uint64_t id = readId("Введите ID трубы: ");
-            auto it = std::find_if(
-                pipes.begin(), pipes.end(),
-                [id](const Pipe &pipe)
-                {
-                    return pipe.id == id;
-                });
-            if (it != pipes.end())
+            if (pipes.erase(id))
             {
-                pipes.erase(it);
                 logAction("Удалена труба ID: " + std::to_string(id));
                 std::cout << "Труба удалена.\n";
             }
@@ -765,15 +649,8 @@ int main()
         case 7:
         {
             uint64_t id = readId("Введите ID КС: ");
-            auto it = std::find_if(
-                stations.begin(), stations.end(),
-                [id](const CompressorStation &station)
-                {
-                    return station.id == id;
-                });
-            if (it != stations.end())
+            if (stations.erase(id))
             {
-                stations.erase(it);
                 logAction("Удалена КС ID: " + std::to_string(id));
                 std::cout << "КС удалена.\n";
             }

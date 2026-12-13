@@ -1,22 +1,27 @@
-#ifndef PIPE_H
-#define PIPE_H
+#pragma once
 
-#include <cstdint>
-#include <fstream>
+#include <iosfwd>
 #include <string>
 
 class Pipe
 {
+private:
+    int id_ = 0;
+    std::string name_;
+    double length_ = 0.0;
+    int diameter_ = 0;
+    bool underRepair_ = false;
+
 public:
-    uint64_t id = 0;
-    std::string name;
-    double length = 0.0;
-    int diameter = 0;
-    bool underRepair = false;
+    Pipe() = default;
+    Pipe(int id, std::string name, double length, int diameter, bool underRepair);
+
+    int getId() const;
+    const std::string &getName() const;
+    bool isUnderRepair() const;
+    void setUnderRepair(bool value);
 
     void print() const;
-    void save(std::ofstream &file) const;
-    bool load(std::ifstream &file);
+    void save(std::ostream &out) const;
+    bool load(std::istream &in);
 };
-
-#endif

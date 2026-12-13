@@ -1,22 +1,29 @@
-#ifndef COMPRESSOR_STATION_H
-#define COMPRESSOR_STATION_H
+#pragma once
 
-#include <cstdint>
-#include <fstream>
+#include <iosfwd>
 #include <string>
 
 class CompressorStation
 {
+private:
+    int id_ = 0;
+    std::string name_;
+    int totalShops_ = 0;
+    int activeShops_ = 0;
+    int stationClass_ = 1;
+
 public:
-    uint64_t id = 0;
-    std::string name;
-    int totalShops = 0;
-    int activeShops = 0;
-    int stationClass = 1;
+    CompressorStation() = default;
+    CompressorStation(int id, std::string name, int totalShops,
+                      int activeShops, int stationClass);
+
+    int getId() const;
+    const std::string &getName() const;
+    double getUnusedPercent() const;
+    bool startShop();
+    bool stopShop();
 
     void print() const;
-    void save(std::ofstream &file) const;
-    bool load(std::ifstream &file);
+    void save(std::ostream &out) const;
+    bool load(std::istream &in);
 };
-
-#endif
